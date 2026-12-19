@@ -35,19 +35,21 @@ final class RewardedAdManager: NSObject, ObservableObject, GADFullScreenContentD
 
         isLoading = true
         GADRewardedAd.load(withAdUnitID: AdUnits.rewarded, request: GADRequest()) { [weak self] ad, error in
-            guard let self = self else { return }
-            self.isLoading = false
-            if let error = error {
-                self.lastLoadFailure = Date()
-                self.rewardedAd = nil
-                self.isReady = false
-                print("Rewarded ad failed to load: \(error.localizedDescription)")
-                return
+            DispatchQueue.main.async {
+                guard let self = self else { return }
+                self.isLoading = false
+                if let error = error {
+                    self.lastLoadFailure = Date()
+                    self.rewardedAd = nil
+                    self.isReady = false
+                    print("Rewarded ad failed to load: \(error.localizedDescription)")
+                    return
+                }
+                self.lastLoadFailure = nil
+                self.rewardedAd = ad
+                self.rewardedAd?.fullScreenContentDelegate = self
+                self.isReady = true
             }
-            self.lastLoadFailure = nil
-            self.rewardedAd = ad
-            self.rewardedAd?.fullScreenContentDelegate = self
-            self.isReady = true
         }
     }
 
@@ -56,9 +58,25 @@ final class RewardedAdManager: NSObject, ObservableObject, GADFullScreenContentD
     /// Presents a rewarded ad. `completion(true)` only if the reward was
     /// genuinely earned — never grant on dismissal alone.
     func show(completion: @escaping (Bool) -> Void) {
+        guard self.completion == nil else {
+            completion(false)
+            return
+        }
+
         guard let ad = rewardedAd, let root = AdPresenter.rootViewController else {
             // Nothing to show. Report failure so the caller can fall back
             // gracefully rather than leaving the player staring at a spinner.
+            load()
+            completion(false)
+            return
+        }
+
+        do {
+            try ad.canPresent(fromRootViewController: root)
+        } catch {
+            print("Rewarded ad cannot present: \(error.localizedDescription)")
+            rewardedAd = nil
+            isReady = false
             load()
             completion(false)
             return
@@ -88,6 +106,10 @@ final class RewardedAdManager: NSObject, ObservableObject, GADFullScreenContentD
     }
 
     // MARK: - GADFullScreenContentDelegate
+
+    func adWillPresentFullScreenContent(_ ad: GADFullScreenPresentingAd) {
+        InterstitialAdManager.shared.noteFullScreenAdShown()
+    }
 
     func ad(_ ad: GADFullScreenPresentingAd,
             didFailToPresentFullScreenContentWithError error: Error) {

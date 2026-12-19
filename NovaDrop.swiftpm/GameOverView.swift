@@ -1,4 +1,5 @@
 import SwiftUI
+import StoreKit
 
 /// Offered once per Endless run, never in a Daily Challenge.
 ///
@@ -81,6 +82,10 @@ struct GameOverView: View {
     let onRetry: () -> Void
     let onHome: () -> Void
 
+    @Environment(\.requestReview) private var requestReview
+    @State private var showReviewCard = false
+    @State private var evaluatedReview = false
+
     private let medals = ["🥇", "🥈", "🥉"]
 
     var body: some View {
@@ -94,6 +99,20 @@ struct GameOverView: View {
                         boards
                         if !completedMissions.isEmpty { missionsBlock }
                         runSummary
+                        if showReviewCard {
+                            ReviewCard(
+                                onReview: {
+                                    GameSettings.shared.markReviewAnswered()
+                                    requestReview()
+                                    withAnimation { showReviewCard = false }
+                                },
+                                onDismiss: {
+                                    GameSettings.shared.markReviewAnswered()
+                                    withAnimation { showReviewCard = false }
+                                }
+                            )
+                            .transition(.opacity.combined(with: .scale(scale: 0.96)))
+                        }
                     }
                     .padding(.top, 24)
                     .padding(.horizontal, 22)
@@ -107,6 +126,16 @@ struct GameOverView: View {
                 .padding(.horizontal, 24)
                 .padding(.bottom, 22)
                 .padding(.top, 8)
+            }
+        }
+        .onAppear {
+            guard !evaluatedReview else { return }
+            evaluatedReview = true
+            let isPositive = isNewBest || !completedMissions.isEmpty || run.finalScore >= 400
+            if GameSettings.shared.shouldOfferReview(runsPlayed: progress.runsPlayed,
+                                                     isPositiveMoment: isPositive) {
+                GameSettings.shared.markReviewPromptShown()
+                showReviewCard = true
             }
         }
     }
@@ -269,5 +298,100 @@ struct GameOverView: View {
                 .foregroundColor(.gray)
         }
         .frame(maxWidth: .infinity)
+    }
+}
+
+/// Two-step review prompt card. Asks sentiment first so only players who enjoy
+/// the app see the "Review this" action.
+struct ReviewCard: View {
+    let onReview: () -> Void
+    let onDismiss: () -> Void
+
+    @State private var userLikesApp = false
+
+    var body: some View {
+        VStack(spacing: 10) {
+            HStack(spacing: 6) {
+                Image(systemName: userLikesApp ? "heart.fill" : "star.circle.fill")
+                    .foregroundColor(userLikesApp ? .pink : .yellow)
+                Text(userLikesApp ? "Glad you're enjoying it!" : "Enjoying Gravity Cascade?")
+                    .font(.subheadline.weight(.bold))
+                    .foregroundColor(.white)
+            }
+
+            if userLikesApp {
+                Text("A quick App Store review really helps us keep improving it.")
+                    .font(.caption2)
+                    .foregroundColor(.white.opacity(0.7))
+                    .multilineTextAlignment(.center)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+
+            HStack(spacing: 10) {
+                Button {
+                    HapticManager.shared.tick()
+                    AudioManager.shared.play(.tap, volume: 0.5)
+                    onDismiss()
+                } label: {
+                    Text(userLikesApp ? "Maybe later" : "Not really")
+                        .font(.caption.weight(.semibold))
+                        .foregroundColor(.white.opacity(0.75))
+                        .frame(maxWidth: .infinity)
+                        .padding(.vertical, 9)
+                        .background(RoundedRectangle(cornerRadius: 10).fill(Color.white.opacity(0.08)))
+                }
+
+                if userLikesApp {
+                    Button {
+                        HapticManager.shared.tick()
+                        AudioManager.shared.play(.reward, volume: 0.7)
+                        onReview()
+                    } label: {
+                        HStack(spacing: 4) {
+                            Image(systemName: "star.fill")
+                                .font(.caption2)
+                            Text("Review this")
+                        }
+                        .font(.caption.weight(.heavy))
+                        .foregroundColor(.black)
+                        .frame(maxWidth: .infinity)
+                        .padding(.vertical, 9)
+                        .background(
+                            RoundedRectangle(cornerRadius: 10)
+                                .fill(LinearGradient(colors: [.yellow, .orange],
+                                                     startPoint: .leading, endPoint: .trailing))
+                        )
+                    }
+                } else {
+                    Button {
+                        HapticManager.shared.tick()
+                        AudioManager.shared.play(.tap, volume: 0.6)
+                        withAnimation(.easeInOut(duration: 0.2)) {
+                            userLikesApp = true
+                        }
+                    } label: {
+                        Text("Yes, love it!")
+                            .font(.caption.weight(.heavy))
+                            .foregroundColor(.black)
+                            .frame(maxWidth: .infinity)
+                            .padding(.vertical, 9)
+                            .background(
+                                RoundedRectangle(cornerRadius: 10)
+                                    .fill(LinearGradient(colors: [.cyan, .purple],
+                                                         startPoint: .leading, endPoint: .trailing))
+                            )
+                    }
+                }
+            }
+        }
+        .padding(14)
+        .background(
+            RoundedRectangle(cornerRadius: 14)
+                .fill(Color.white.opacity(0.06))
+                .overlay(
+                    RoundedRectangle(cornerRadius: 14)
+                        .stroke((userLikesApp ? Color.yellow : Color.cyan).opacity(0.28), lineWidth: 1)
+                )
+        )
     }
 }

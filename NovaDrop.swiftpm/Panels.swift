@@ -321,7 +321,6 @@ struct StoreView: View {
             return
         }
         isWatchingAd = true
-        InterstitialAdManager.shared.noteFullScreenAdShown()
         rewarded.show { earned in
             isWatchingAd = false
             if earned {

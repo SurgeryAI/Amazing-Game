@@ -439,7 +439,6 @@ struct ContentView: View {
 
     private func takeSecondChance() {
         isWatchingAd = true
-        InterstitialAdManager.shared.noteFullScreenAdShown()
         rewarded.show { earned in
             isWatchingAd = false
             if earned {

@@ -15,6 +15,8 @@ final class GameSettings: ObservableObject {
         static let tilt = "SettingTiltEnabled"
         static let reducedFlash = "SettingReducedFlash"
         static let seenTutorial = "HasSeenTutorial"
+        static let reviewAnswered = "HasAnsweredReviewPrompt"
+        static let lastReviewPrompt = "LastReviewPromptDate"
     }
 
     @Published var soundEnabled: Bool {
@@ -49,5 +51,29 @@ final class GameSettings: ObservableObject {
     var hasSeenTutorial: Bool {
         get { UserDefaults.standard.bool(forKey: Key.seenTutorial) }
         set { UserDefaults.standard.set(newValue, forKey: Key.seenTutorial) }
+    }
+
+    // MARK: - Review prompt
+
+    var hasAnsweredReview: Bool {
+        get { UserDefaults.standard.bool(forKey: Key.reviewAnswered) }
+        set { UserDefaults.standard.set(newValue, forKey: Key.reviewAnswered) }
+    }
+
+    func shouldOfferReview(runsPlayed: Int, isPositiveMoment: Bool, now: Date = Date()) -> Bool {
+        guard !hasAnsweredReview, runsPlayed >= 3, isPositiveMoment else { return false }
+        if let last = UserDefaults.standard.object(forKey: Key.lastReviewPrompt) as? Date,
+           now.timeIntervalSince(last) < 30 * 86_400 {
+            return false
+        }
+        return true
+    }
+
+    func markReviewPromptShown(now: Date = Date()) {
+        UserDefaults.standard.set(now, forKey: Key.lastReviewPrompt)
+    }
+
+    func markReviewAnswered() {
+        hasAnsweredReview = true
     }
 }

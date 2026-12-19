@@ -548,10 +548,10 @@ private func spawnShootingStar(in parent: SKNode, size: CGSize) {
 /// A short positional jolt. Applied to the decorative background layer only —
 /// never to nodes that own physics bodies, because moving a physics body's
 /// parent teleports the body and makes the solver explode.
-func shake(_ node: SKNode, amplitude: CGFloat = 9, duration: TimeInterval = 0.28) {
+func shake(_ node: SKNode, amplitude: CGFloat = 9, duration: TimeInterval = 0.28, home: CGPoint = .zero) {
     guard !GameSettings.shared.reducedFlash else { return }
     node.removeAction(forKey: "shake")
-    let home = node.position
+    node.position = home
     var steps: [SKAction] = []
     let stepCount = 8
     for i in 0..<stepCount {

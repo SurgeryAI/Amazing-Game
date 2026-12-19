@@ -56,7 +56,7 @@ final class ScoreManager: ObservableObject {
 
         switch mode {
         case .daily(let dateKey):
-            return submitDaily(score: score, dateKey: dateKey)
+            return submitDaily(score: score, dateKey: dateKey, now: now)
         case .endless:
             return assisted ? submitMarathon(score: score)
                             : submitPure(score: score, now: now)
@@ -83,8 +83,21 @@ final class ScoreManager: ObservableObject {
         return isBest
     }
 
-    private func submitDaily(score: Int, dateKey: String) -> Bool {
+    private func submitDaily(score: Int, dateKey: String, now: Date) -> Bool {
         let d = UserDefaults.standard
+        let today = DailyChallenge.dateKey(for: now)
+        let isAllTimeBest = score > dailyChallengeAllTimeBest
+        if isAllTimeBest {
+            dailyChallengeAllTimeBest = score
+            d.set(score, forKey: Key.dailyChallengeAllTimeBest)
+        }
+
+        // If a run started before midnight and finishes after midnight, do not
+        // overwrite today's Daily Challenge board with yesterday's date key.
+        guard dateKey == today else {
+            return isAllTimeBest
+        }
+
         if dailyChallengeKey != dateKey {
             dailyChallengeKey = dateKey
             dailyChallengeBest = 0
@@ -94,10 +107,6 @@ final class ScoreManager: ObservableObject {
         if isBest {
             dailyChallengeBest = score
             d.set(score, forKey: Key.dailyChallengeBest)
-        }
-        if score > dailyChallengeAllTimeBest {
-            dailyChallengeAllTimeBest = score
-            d.set(score, forKey: Key.dailyChallengeAllTimeBest)
         }
         return isBest
     }

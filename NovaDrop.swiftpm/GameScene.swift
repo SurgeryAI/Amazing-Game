@@ -790,7 +790,7 @@ final class GameScene: SKScene, SKPhysicsContactDelegate {
 
         // An unstable body has its stroke forced red and its glow widened;
         // restore both so the dropped body reads correctly.
-        active.strokeColor = polarity == .neutral ? tier.glowColor : polarity.uiColor
+        active.strokeColor = polarity == .neutral ? tier.glowColor.withAlphaComponent(0.60) : polarity.uiColor
         active.glowWidth = tier.standardGlowWidth
         active.userData?["unstable"] = false
 
@@ -1110,7 +1110,11 @@ final class GameScene: SKScene, SKPhysicsContactDelegate {
         pad.fillColor = UIColor(white: 0.9, alpha: 1.0)
         pad.strokeColor = .green
         pad.glowWidth = 8
-        pad.position = location
+        let halfW = size.width / 2 + 8
+        let halfH = size.height / 2 + 18
+        let clampedX = max(halfW, min(self.size.width - halfW, location.x))
+        let clampedY = max(floorY + halfH, min(topY - 40, location.y))
+        pad.position = CGPoint(x: clampedX, y: clampedY)
         pad.zRotation = CGFloat.random(in: -0.4...0.4)
 
         let data = NSMutableDictionary()
@@ -1295,7 +1299,8 @@ final class GameScene: SKScene, SKPhysicsContactDelegate {
 
         data["polarity"] = Polarity.neutral.rawValue
         let tier = CelestialTier(rawValue: data["tier"] as? Int ?? 0) ?? .dust
-        node.strokeColor = tier.glowColor
+        node.lineWidth = 1.5
+        node.strokeColor = tier.glowColor.withAlphaComponent(0.60)
 
         if let symbol = node.childNode(withName: "polaritySymbol") {
             symbol.removeAction(forKey: "fading")
